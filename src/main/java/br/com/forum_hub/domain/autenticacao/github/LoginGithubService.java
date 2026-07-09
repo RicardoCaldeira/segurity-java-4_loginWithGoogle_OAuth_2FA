@@ -1,6 +1,7 @@
 package br.com.forum_hub.domain.autenticacao.github;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -29,15 +30,39 @@ public class LoginGithubService {
                 "&scope=read:user,user:email";
     }
 
-    public String obterToken(String code) {
+    private String obterToken(String code) {
         // chamada ao GitHub para trocar o código pelo token de acesso
-        return restClient.post()
+        var resposta = restClient.post()
                 .uri("https://github.com/login/oauth/access_token")
                 .contentType(MediaType.APPLICATION_JSON)
                 .accept(MediaType.APPLICATION_JSON)
                 .body(Map.of("client_id", clientId, "client_secret",
                         clientSecret, "code", code, "redirect_uri", REDIRECT_URI))
                 .retrieve()
-                .body(String.class);
+                .body(Map.class);
+
+        return resposta.get("access_token").toString();
+    }
+
+    public String obterEmail(String code) {
+        String token = obterToken(code);
+
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        var resposta = restClient.get()
+                .uri("https://api.github.com/user/emails")
+                .headers(httpHeaders -> httpHeaders.addAll(headers))
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(DadosEmail[].class);
+
+        for(DadosEmail dados : resposta){
+            if(dados.primary() && dados.verified()){
+                return dados.email();
+            }
+        }
+
+       return null;
+
     }
 }

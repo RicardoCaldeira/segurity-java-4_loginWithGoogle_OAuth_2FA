@@ -49,6 +49,17 @@ public class UsuarioService implements UserDetailsService {
     }
 
     @Transactional
+    public Usuario cadastrarVerificado(DadosCadastroUsuario dados) {
+        var senhaCriptografada = passwordEncoder.encode(dados.senha());
+
+        var perfil = perfilRepository.findByNome(PerfilNome.ESTUDANTE);
+        var usuario = new Usuario(dados, senhaCriptografada, perfil);
+        usuario.verificar();
+
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
     public void verificarEmail(String codigo) {
         var usuario = usuarioRepository.findByToken(codigo).orElseThrow();
         usuario.verificar();

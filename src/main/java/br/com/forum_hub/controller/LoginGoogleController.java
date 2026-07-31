@@ -5,6 +5,7 @@ import br.com.forum_hub.domain.autenticacao.TokenService;
 import br.com.forum_hub.domain.autenticacao.google.LoginGoogleService;
 import br.com.forum_hub.domain.usuario.Usuario;
 import br.com.forum_hub.domain.usuario.UsuarioRepository;
+import br.com.forum_hub.domain.usuario.UsuarioService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,12 +26,14 @@ public class LoginGoogleController {
     private final LoginGoogleService loginGoogleService;
     private final UsuarioRepository usuarioRepository;
     private final TokenService tokenService;
+    private final UsuarioService usuarioService;
 
     public LoginGoogleController(LoginGoogleService loginGoogleService, UsuarioRepository usuarioRepository,
-                                 TokenService tokenService) {
+                                 TokenService tokenService, UsuarioService usuarioService) {
         this.loginGoogleService = loginGoogleService;
         this.usuarioRepository = usuarioRepository;
         this.tokenService = tokenService;
+        this.usuarioService = usuarioService;
     }
 
     @GetMapping
@@ -55,5 +58,29 @@ public class LoginGoogleController {
         String refreshToken = tokenService.gerarRefreshToken((Usuario) authentication.getPrincipal());
 
         return ResponseEntity.ok(new DadosToken(tokenAcesso, refreshToken));
+    }
+
+    @GetMapping("/registro")
+    public ResponseEntity<Void> redirecionarGoogleRegistro(){
+        var url = loginGoogleService.gerarUrlRegistro();
+        var headers = new HttpHeaders();
+        headers.setLocation(URI.create(url));
+
+        return new ResponseEntity<>(headers, HttpStatus.FOUND);
+    }
+
+    @GetMapping("/registro-autorizado")
+    public ResponseEntity<DadosToken> registrarUsuarioOAuth(@RequestParam String code){
+        var dadosUsuario = loginGoogleService.obterDadosOAuth(code);
+        var usuario = usuarioService.cadastrarVerificado(dadosUsuario);
+
+        var authentication = new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities());
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        String tokenAcesso = tokenService.gerarToken((Usuario) authentication.getPrincipal());
+        String refreshToken = tokenService.gerarRefreshToken((Usuario) authentication.getPrincipal());
+
+        return ResponseEntity.ok(new DadosToken(tokenAcesso, refreshToken, false));
+
     }
 }

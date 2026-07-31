@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./mvnw -q -o compile)",
+      "Bash(mvn -q -o compile)",
+      "Bash(timeout 30 mvn -q compile)"
+    ]
+  }
+}
